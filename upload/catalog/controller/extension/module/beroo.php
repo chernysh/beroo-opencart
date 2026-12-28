@@ -395,7 +395,7 @@ class ControllerExtensionModuleBeroo extends Controller
 		echo 'Загальний час: ' . ($time_finish - $time_start) . '<br>';
 	}
 	
-	// Webhook key: X-Beroo-Key header, or legacy ?formKey= (what the Beroo backend sends today).
+	// Webhook key: X-Beroo-Key header (what the Beroo backend sends), or legacy ?formKey=.
 	private function requestKey() {
 		if (isset($_SERVER['HTTP_X_BEROO_KEY'])) return $_SERVER['HTTP_X_BEROO_KEY'];
 		return isset($_GET['formKey']) ? $_GET['formKey'] : '';
@@ -619,17 +619,22 @@ class ControllerExtensionModuleBeroo extends Controller
 			return;
 		}
 
-		$fName = isset($data['fName']) ? $data['fName'] : '';
-		$lName = isset($data['lName']) ? $data['lName'] : '';
-		$email = isset($data['email']) ? $data['email'] : '';
-		$phone = isset($data['phone']) ? $data['phone'] : '';
-		$comment = isset($data['comment']) ? $data['comment'] : '';
-		$pay_method = isset($data['payment_method']) ? $data['payment_method'] : '';
-		$ship_method = isset($data['shipping_method']) ? $data['shipping_method'] : '';
-		$ship_addr = isset($data['shipping_address']) ? $data['shipping_address'] : '';
-		$ship_city = isset($data['shipping_city']) ? $data['shipping_city'] : '';
-		$ship_post = isset($data['shipping_postcode']) ? $data['shipping_postcode'] : '';
-		$currency_code = !empty($data['currency']) ? $data['currency'] : $this->config->get('config_currency');
+		// OpenCart stores request text HTML-encoded (Request::clean) and its admin prints it as is:
+		// encode the buyer's text here the same way, or a name like <img onerror=…> runs in the admin.
+		$text = function ($key) use ($data) {
+			return isset($data[$key]) && is_scalar($data[$key]) ? htmlspecialchars((string)$data[$key], ENT_COMPAT, 'UTF-8') : '';
+		};
+		$fName = $text('fName');
+		$lName = $text('lName');
+		$email = $text('email');
+		$phone = $text('phone');
+		$comment = $text('comment');
+		$pay_method = $text('payment_method');
+		$ship_method = $text('shipping_method');
+		$ship_addr = $text('shipping_address');
+		$ship_city = $text('shipping_city');
+		$ship_post = $text('shipping_postcode');
+		$currency_code = $text('currency') !== '' ? $text('currency') : $this->config->get('config_currency');
 		$currency_value = !empty($data['currency_value']) ? (float)$data['currency_value'] : 1;
 
 		$product_bind = $this->config->get('module_beroo_product_bind') ? $this->config->get('module_beroo_product_bind') : 'id';
@@ -650,7 +655,7 @@ class ControllerExtensionModuleBeroo extends Controller
 			$sub_total += $price * $qty;
 			$products[] = array(
 				'product_id' => $product_id,
-				'name'       => !empty($item['name']) ? $item['name'] : (isset($pinfo['name']) ? $pinfo['name'] : $ext),
+				'name'       => !empty($item['name']) && is_scalar($item['name']) ? htmlspecialchars((string)$item['name'], ENT_COMPAT, 'UTF-8') : (isset($pinfo['name']) ? $pinfo['name'] : htmlspecialchars($ext, ENT_COMPAT, 'UTF-8')),
 				'model'      => isset($pinfo['model']) ? $pinfo['model'] : '',
 				'option'     => array(),
 				'download'   => array(),
